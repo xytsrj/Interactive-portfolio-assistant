@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Julianna Wang — AI Portfolio Chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#ffffff;--panel:#f9f9fb;--panel-2:#ffffff;--border:#e5e7eb;
+      --text:#0b1220;--muted:#6b7280;--accent:#4a6cf7;--accent-2:#2cc9a6;
+      --shadow:0 6px 24px rgba(0,0,0,.08);--radius-xl:18px;--radius-md:12px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;-webkit-font-smoothing:antialiased}
+    .app{min-height:100%;display:flex;flex-direction:column;gap:16px;padding:clamp(12px,2vw,24px)}
+    .header{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-xl);padding:14px clamp(12px,2vw,18px);display:flex;align-items:center;gap:14px;box-shadow:var(--shadow)}
+    .title{font-size:clamp(18px,2.4vw,20px);font-weight:700}
+    .subtitle{font-size:13px;color:var(--muted)}
+    .cta{margin-left:auto;display:flex;gap:8px}
+    .btn{appearance:none;border:1px solid var(--border);background:var(--panel-2);color:var(--text);border-radius:12px;padding:8px 12px;font-weight:600;cursor:pointer;transition:.2s;text-decoration:none}
+    .btn:hover{transform:translateY(-1px);border-color:#cbd5e1;text-decoration:none}
+    .suggest{display:flex;gap:8px;flex-wrap:wrap;padding:4px 2px 0}
+    .chip{border:1px solid var(--border);background:#f3f4f6;border-radius:999px;padding:8px 12px;font-size:13px;cursor:pointer;user-select:none;transition:.15s}
+    .chip:hover{border-color:#cbd5e1;transform:translateY(-1px)}
+    .chat{flex:1;min-height:320px;border:1px solid var(--border);border-radius:var(--radius-xl);padding:10px;overflow:auto;scroll-behavior:smooth;box-shadow:var(--shadow);background:#fff}
+    .msg{max-width:860px;margin:10px auto;display:flex;gap:10px;align-items:flex-end;animation:slideUp .25s ease both}
+    @keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .bubble{padding:12px 14px;border-radius:14px;line-height:1.55;border:1px solid var(--border)}
+    .bot .bubble{background:#f5f7ff}
+    .user{justify-content:flex-end}
+    .user .bubble{background:#e9fdf8}
+    .composer{position:sticky;bottom:0;margin-top:8px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.92));padding-top:6px}
+    .composer-inner{display:flex;gap:10px;padding:10px;border:1px solid var(--border);background:var(--panel-2);border-radius:var(--radius-xl);align-items:flex-end;box-shadow:var(--shadow)}
+    textarea{flex:1;resize:none;max-height:160px;height:48px;border:0;outline:none;background:transparent;color:var(--text);font:500 14px/1.45 Inter,system-ui;padding:12px 10px}
+    .send{appearance:none;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff;font-weight:800;border-radius:12px;padding:12px 14px;cursor:pointer;transition:.2s;box-shadow:0 6px 18px rgba(74,108,247,.25)}
+    .send:hover{transform:translateY(-1px)}
+    .small{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <div class="title">Julianna Wang — Senior Product Designer</div>
+        <div class="subtitle">Complexity → clarity · FinTech · SaaS · AI · B2B · Systems Thinking</div>
+      </div>
+      <div class="cta">
+        <a class="btn" href="https://juliannawang.framer.website" target="_blank" rel="noopener">Portfolio</a>
+        <a class="btn" href="https://drive.google.com/file/d/19_rzsmKRQty97jkxTMGyPNkV0Nw-oDcv/view?usp=sharing" target="_blank" rel="noopener">Resume</a>
+      </div>
+    </header>
+
+    <div class="suggest" id="suggestions" aria-label="Suggested questions"></div>
+    <main class="chat" id="chat" role="log" aria-live="polite" aria-relevant="additions"></main>
+
+    <div class="composer" role="region" aria-label="Message composer">
+      <div class="composer-inner">
+        <textarea id="input" placeholder="Ask about my work, impact, skills, or fit for Stripe/Google/Meta/Webflow/eBay… (Shift+Enter = newline)" aria-label="Type your question"></textarea>
+        <button class="send" id="send" aria-label="Send message">Send ▸</button>
+      </div>
+      <div class="small" style="padding:8px 4px 0;text-align:center">This page is an interactive portfolio — ask away ✨</div>
+    </div>
+  </div>
+
+<script>
+// ===== Profile & content =====
+const PROFILE = {
+  name: "Julianna Wang",
+  headline: "Senior Product Designer — FinTech, Internal Tools, Design Systems",
+  tagline: "I design structure into complexity.",
+  links: { portfolio: "https://juliannawang.framer.website/", resume: "https://drive.google.com/file/d/19_rzsmKRQty97jkxTMGyPNkV0Nw-oDcv/view?usp=sharing" },
+  education: [
+    { school: "University of Waterloo", degree: "Master of Digital Experience Innovation (in progress)" },
+    { school: "University of Alberta", degree: "Master in Chemical Engineering" }
+  ],
+  metrics: {
+    clearco: { activeUsers: 26, churnDrop: 72, ttvDrop: 86, arpc: 31 },
+    helcim: { revenueGrowth: 200, costReduction: 50 },
+    designSystem: { components: 8000, legacyPages: 188, products: 13 }
+  },
+  strengths: [
+    "UX strategy grounded in measurable outcomes",
+    "Systems thinking: design systems, IA, complex flows",
+    "Advanced prototyping; usability testing; data-informed decisions",
+    "Cross-functional leadership and storytelling to align teams",
+    "Hands-on with HTML/CSS; comfortable partnering closely with engineering"
+  ],
+  projects: {
+    subscriptionManager: "Helcim Subscription Manager — unified fragmented flows, simplified terminology, added modular pricing; extended the design system.",
+    clearcoVision: "Clearco Funding Experience Vision — reframed compliance as ‘Unblock Your Funding’; prototype secured exec buy-in and aligned teams.",
+    designSystem: "Design System Overhaul — scaled to 8,000+ components; migrated 188 legacy pages across 13 products.",
+    feeSaver: "Boosted Fee Saver adoption 8× via data analysis, cross-functional alignment, and targeted UX improvements.",
+    inviteFlow: "Invite-to-subscribe flow increased efficiency by 75% across teams.",
+    integration: "Award-winning integration experience under constraints with rigorous research and collaboration."
+  }
+};
+
+// ===== Recruiter-centric suggestions =====
+const SUGGESTED = [
+  "Give me a 15-second one-liner about you.",
+  "Why did you pivot from engineering to design?",
+  "How do you handle complexity in B2B?",
+  "Tell me about influencing without authority.",
+  "How do you balance business risk with user needs?",
+  "How have you scaled design systems across products?",
+  "Tell me about your Subscription Manager redesign.",
+  "How did you impact metrics at Clearco?",
+  "What drove Fee Saver adoption 8×?",
+  "How did the invite-to-subscribe flow increase efficiency by 75%?",
+  "What was the award-winning integration project?",
+  "Can I copy a summary blurb for a hiring email?",
+  "Can I see your resume and portfolio?"
+];
+
+// ===== Company-tailored pitches =====
+const COMPANY_PITCH = {
+  stripe: () => `If you're evaluating fit for Stripe’s platform & internal tools:\n\n• **Direct domain relevance.** At Helcim (a Stripe competitor), I redesigned a Stripe Billing–like product end‑to‑end.\n• **Opinionated about how work gets done.** I prototype to shape roadmaps, gather buy‑in, and de‑risk foundational changes.\n• **Systems + craft.** I work within systems and create high‑quality custom UX when needed.\n• **Cross‑functional leadership.** Translate constraints into opportunities; keep the bar high through reviews and data‑informed iteration.`,
+  google: () => `For Google’s scale and rigor:\n\n• **Systems thinking at scale.** **${PROFILE.metrics.designSystem.components.toLocaleString()}+** components; migrated **${PROFILE.metrics.designSystem.legacyPages}** pages across **${PROFILE.metrics.designSystem.products}** products.\n• **Data‑informed decisions.** Pair qualitative insights with funnel analytics to prioritize leverage.\n• **Clarity + collaboration.** Concise writing, thorough specs, proactive cross‑team alignment.`,
+  meta: () => `For Meta’s fast‑paced, ambiguous spaces:\n\n• **Bias to action.** Clearco outcomes: **+${PROFILE.metrics.clearco.activeUsers}% active**, **−${PROFILE.metrics.clearco.churnDrop}% churn**, **−${PROFILE.metrics.clearco.ttvDrop}% TTV**, **+${PROFILE.metrics.clearco.arpc}% ARPC**.\n• **Narrative + rigor.** Prototypes to align stakeholders, then iterate quickly with user feedback & data.\n• **High bar for craft.** Sweat the final 10% details.`,
+  ebay: () => `For eBay’s buyer/seller ecosystem:\n\n• **End‑to‑end ownership.** Interconnected features across long journeys; balance business constraints with user goals.\n• **Marketplace mindset.** Design for both sides with trust & clarity.\n• **Craft + clarity.** Clean specs; tight PM/Eng partnership.`,
+  webflow: () => `For Webflow’s creation tooling:\n\n• **Designing for builders.** Components, tokens, constraints — tools that make others faster.\n• **Complex product spaces.** Balance flexibility with simplicity; comfort with HTML/CSS.\n• **Customer‑obsessed.** Engage users, translate needs into specs, shepherd high‑quality delivery.`,
+  general: (type) => `Here’s how my background maps to ${type || 'this role'}:\n\n• **Proven outcomes.** Clearco: **+${PROFILE.metrics.clearco.activeUsers}% active**, **−${PROFILE.metrics.clearco.churnDrop}% churn**, **−${PROFILE.metrics.clearco.ttvDrop}% TTV**, **+${PROFILE.metrics.clearco.arpc}% ARPC**. Helcim: **${PROFILE.metrics.helcim.revenueGrowth}% revenue**, **${PROFILE.metrics.helcim.costReduction}% cost reduction**.\n• **Systems at scale.** **${PROFILE.metrics.designSystem.components.toLocaleString()}+** components; migrated **${PROFILE.metrics.designSystem.legacyPages}** pages across **${PROFILE.metrics.designSystem.products}** products.\n• **Strong collaborator.** Align stakeholders early, prototype to de‑risk, keep craft quality high.`,
+};
+
+// ===== Intents & answers =====
+const INTENTS = [
+  { id:'greeting', patterns:[/^hi|hello|hey\b/i,/who are you|about you|introduce/i],
+    answer:()=>`Hi — I’m ${PROFILE.name}. ${PROFILE.headline}.\n\nI’m a professional yet approachable design partner who **designs structure into complexity**. I pivoted from engineering to product design to combine analytical rigor with craft and storytelling.\n\nAsk about: **target roles**, **projects & impact** (Clearco, Helcim, design system), **handling complexity**, **influencing without authority**, **balancing risk vs UX**, or **fit for Stripe / Google / Meta / Webflow / eBay**. Also try “one‑liner” or “copy a hiring‑email blurb.”` },
+  { id:'one_liner', patterns:[/one[-\s]?liner|short\s+summary|elevator\s+pitch|blurb/i],
+    answer:()=>`Senior Product Designer who **designs structure into complexity**. Fintech/B2B outcomes (Clearco: **+${PROFILE.metrics.clearco.activeUsers}% active**, **−${PROFILE.metrics.clearco.churnDrop}% churn**, **−${PROFILE.metrics.clearco.ttvDrop}% TTV**, **+${PROFILE.metrics.clearco.arpc}% ARPC**) and systems scaled to **${PROFILE.metrics.designSystem.components.toLocaleString()}+** components across **${PROFILE.metrics.designSystem.products}** products.` },
+  { id:'email_blurb', patterns:[/copy|paste|hiring\s+email|summary\s+blurb|recruiter\s+blurb/i],
+    answer:()=>`**Copy‑ready blurb:** Julianna is a Senior Product Designer focused on complex B2B systems (fintech, internal tools, marketplaces). She led a Stripe Billing–like redesign at Helcim, overhauled a **${PROFILE.metrics.designSystem.components.toLocaleString()}+** component design system (migrated **${PROFILE.metrics.designSystem.legacyPages}** pages across **${PROFILE.metrics.designSystem.products}** products), and at Clearco drove **+${PROFILE.metrics.clearco.activeUsers}% active users**, **−${PROFILE.metrics.clearco.churnDrop}% churn**, **−${PROFILE.metrics.clearco.ttvDrop}% time‑to‑value**, **+${PROFILE.metrics.clearco.arpc}% ARPC** via UX improvements and a unifying product vision prototype.` },
+  { id:'roles', patterns:[/roles|target(ing)?\s+roles|what\s+roles|job\s+titles?/i],
+    answer:()=>`I’m focused on Senior/Staff roles in platform & internal tools, fintech payments/billing, and creation tooling/design systems — high‑leverage spaces where systems thinking moves outcomes.` },
+  { id:'story_pivot', patterns:[/pivot|engineering\s+to\s+design|why\s+design|career\s+story|background/i],
+    answer:()=>`I started in chemical engineering (MEng, UAlberta). That sharpened my analytical, systems mindset. I moved into design to solve problems end‑to‑end — pairing data, prototyping, and craft to create clarity. Now I’m deepening this via a Master’s in Digital Experience Innovation at Waterloo.` },
+  { id:'skills', patterns:[/skills?|experience|strengths|what\s+are\s+you\s+good\s+at/i],
+    answer:()=>`Strengths: ${PROFILE.strengths.join(', ')}.` },
+  { id:'complexity', patterns:[/complexity|complex\s+b2b|handle\s+complex|system\s+thinking/i],
+    answer:()=>`**Handling complexity in B2B**\n• Model the system (roles, states, dependencies) and define principles.\n• Unify fragmented flows around user mental models.\n• Expose the right signals (status, summaries, next steps) to build trust.\n• Decompose into modules so power is opt‑in, not forced.` },
+  { id:'influence', patterns:[/influenc(e|ing)\s+without\s+authority|buy[-\s]?in|stakeholders|alignment/i],
+    answer:()=>`**Influencing without authority**\n• Lead with user/data insights and prototypes to make the future tangible.\n• Map risks and trade‑offs; co‑author decisions with PM/Eng.\n• Earn trust via crisp writing/specs and reliable follow‑through.\n• Example: won support for backend changes to Subscription Manager by letting eng use the improved flow.` },
+  { id:'balance', patterns:[/balance|business\s+risk|compliance|trade[-\s]?offs|constraints/i],
+    answer:()=>`**Balancing business risk & user needs**\n• Reframe risk/compliance as progress (“Unblock Your Funding”).\n• Automate where possible; explain the “why” for sensitive info.\n• Define success on both sides (drop‑off/TTV and risk coverage).` },
+  { id:'metrics', patterns:[/impact|metrics|results|numbers|outcomes/i],
+    answer:()=>`Recent outcomes:\n• **Clearco:** +${PROFILE.metrics.clearco.activeUsers}% active, −${PROFILE.metrics.clearco.churnDrop}% churn, −${PROFILE.metrics.clearco.ttvDrop}% TTV, +${PROFILE.metrics.clearco.arpc}% ARPC.\n• **Helcim:** ${PROFILE.metrics.helcim.revenueGrowth}% revenue growth, ${PROFILE.metrics.helcim.costReduction}% cost reduction.\n• **Design System:** ${PROFILE.metrics.designSystem.components.toLocaleString()}+ components; migrated ${PROFILE.metrics.designSystem.legacyPages} pages across ${PROFILE.metrics.designSystem.products} products.` },
+  { id:'project_subscription', patterns:[/subscription\s+manager|stripe\s+billing|subscriptions?/i],
+    answer:()=>`**Subscription Manager (Helcim)** — Stripe Billing–like.\n**Problem:** Low usage; fragmented setup; poor visibility.\n**Approach:** Unify flow; plain language; live summaries & next steps; modular flexibility.\n**How:** Prototype to align PM/Eng; advocate foundational changes; extend design system.\n**Why:** Trusted billing depends on clarity & visibility.` },
+  { id:'project_clearco', patterns:[/clearco|funding|vision|prototype|unblock\s+your\s+funding/i],
+    answer:()=>`**Funding Experience Vision & Prototype (Clearco)**\n**Context:** Drop‑off during compliance/setup.\n**Strategy:** Reframe to “Unblock Your Funding,” set expectations, explain why, invite teammates, automate data.\n**Outcome:** Shared clarity, leadership buy‑in, elevated design’s role; paired with shipped UX improvements that moved core metrics.` },
+  { id:'design_system', patterns:[/design\s*system|tokens?|components?|migration|consistency/i],
+    answer:()=>`**Design System Overhaul (Helcim)**\n• ${PROFILE.metrics.designSystem.components.toLocaleString()}+ components.\n• Migrated ${PROFILE.metrics.designSystem.legacyPages} pages across ${PROFILE.metrics.designSystem.products} products.\n• Patterns/tokens/governance; FE partnership for adoption.` },
+  { id:'why_company', patterns:[/why\s+(stripe|google|meta|webflow|ebay)|fit\s+for\s+(stripe|google|meta|webflow|ebay)|good\s+fit\s+for\s+(.*company|internal\s+tools|marketplace|creation\s+tool|fintech)/i],
+    answer:(q)=>{const lc=q.toLowerCase();
+      if(lc.includes('stripe')) return COMPANY_PITCH.stripe();
+      if(lc.includes('google')) return COMPANY_PITCH.google();
+      if(lc.includes('meta')) return COMPANY_PITCH.meta();
+      if(lc.includes('webflow')) return COMPANY_PITCH.webflow();
+      if(lc.includes('ebay')) return COMPANY_PITCH.ebay();
+      if(/internal\s*tools|platform/.test(lc)) return COMPANY_PITCH.general('platform & internal tools');
+      if(/marketplace|two\s*sided|buyer|seller/.test(lc)) return COMPANY_PITCH.general('a marketplace product');
+      if(/creation\s*tool|builder|design\s*tool/.test(lc)) return COMPANY_PITCH.general('a creation tooling product');
+      if(/fintech|payments?|billing/.test(lc)) return COMPANY_PITCH.general('a fintech/payments product');
+      return COMPANY_PITCH.general(); }
+  },
+  { id:'resume_portfolio', patterns:[/resume|cv|portfolio|website|links?|download/i],
+    answer:()=>`Here you go: [Portfolio](${PROFILE.links.portfolio}) · [Resume](${PROFILE.links.resume})` }
+];
+
+function pickIntent(q){
+  const text=q.toLowerCase(); let best=null,score=0;
+  for(const rule of INTENTS){ let s=0; for(const p of rule.patterns){ if(p.test(text)) s+=2; }
+    for(const w of rule.id.split('_')){ if(text.includes(w)) s+=1; }
+    if(s>score){score=s;best=rule;} }
+  return best;
+}
+
+// ===== UI helpers =====
+const chat=document.getElementById('chat');
+const input=document.getElementById('input');
+const sendBtn=document.getElementById('send');
+const sugg=document.getElementById('suggestions');
+function el(tag,cls,html){const n=document.createElement(tag); if(cls) n.className=cls; if(html!==undefined) n.innerHTML=html; return n;}
+function addMessage(who,html){
+  const row=el('div',`msg ${who}`);
+  const bubble=el('div','bubble'); bubble.innerHTML=html;
+  row.appendChild(bubble);
+  chat.appendChild(row); chat.scrollTop=chat.scrollHeight;
+}
+function addTyping(){ const row=el('div','msg bot'); row.id='typing'; const bubble=el('div','bubble'); bubble.innerHTML='<span style="display:inline-flex;gap:6px"><span>•</span><span>•</span><span>•</span></span>'; row.appendChild(bubble); chat.appendChild(row); chat.scrollTop=chat.scrollHeight; }
+function removeTyping(){ const t=document.getElementById('typing'); if(t) t.remove(); }
+
+function answer(q){ const rule=pickIntent(q); if(rule){ return typeof rule.answer==='function'?rule.answer(q):rule.answer; }
+  return `I can speak to roles I’m targeting, key projects & impact (Clearco, Helcim), design systems, and why I’m a strong fit for internal tools, fintech, marketplaces, and creation tooling. Try asking: \n• ${SUGGESTED.slice(0,4).join('\n• ')}`; }
+
+function send(){ const q=input.value.trim(); if(!q) return; addMessage('user',escapeHtml(q)); input.value=''; autoGrow(); addTyping(); setTimeout(()=>{ removeTyping(); const a=markdownToHtml(answer(q)); addMessage('bot',a); },420); }
+function escapeHtml(str){ return str.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function markdownToHtml(md){return md.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n\n/g,'<br><br>').replace(/\[(.*?)\]\((.*?)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\n•/g,'<br>• ');} 
+function renderSuggestions(){sugg.innerHTML=''; SUGGESTED.forEach(text=>{const c=el('div','chip',text); c.addEventListener('click',()=>{input.value=text; send();}); sugg.appendChild(c);});}
+function autoGrow(){input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,160)+'px';}
+
+sendBtn.addEventListener('click',send); input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault(); send();}}); input.addEventListener('input',autoGrow);
+
+// Greeting with pivot narrative
+function greet(){ addMessage('bot', markdownToHtml(`Hey! I’m **${PROFILE.name}** — ${PROFILE.headline}.\n\nI’m a professional yet approachable design partner who **designs structure into complexity**. I pivoted from engineering to design to pair analytical rigor with craft and storytelling.\n\nAsk about: **target roles**, **projects & impact** (Clearco, Helcim, design system), **handling complexity**, **influencing without authority**, **balancing risk vs UX**, or **fit for Stripe / Google / Meta / Webflow / eBay**. Also try “one‑liner” or “copy a hiring‑email blurb.”`)); }
+
+renderSuggestions(); setTimeout(greet,300);
+</script>
+</body>
+</html>
